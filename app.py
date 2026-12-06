@@ -1,5 +1,5 @@
 from flask import Flask, render_template
-from routes.scores_api import scores_bp
+from routes.mock_scores_api import scores_bp
 # from routes.challenges_api import challenges_bp
 # from routes.auth_api import auth_bp
 
