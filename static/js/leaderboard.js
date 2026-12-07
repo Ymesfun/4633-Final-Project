@@ -32,16 +32,12 @@ function renderLeaderboard(entries) {
     const fragment = document.createDocumentFragment();
     const nextScores = new Map();
 
-    entries.forEach((entry, index) => {
-        const row = document.createElement("tr");
-        const score = Number(entry.score);
+    const rankedEntries = calculateRankings(entries);
 
-        // Competition ranking: 1, 2, 2, 4
-        const rank = index > 0 && score === Number(entries[index - 1].score)
-            ? entries[index - 1].displayRank
-            : index + 1;
-
-        entry.displayRank = rank;
+rankedEntries.forEach((entry) => {
+    const row = document.createElement("tr");
+    const score = Number(entry.score);
+    const rank = entry.rank;
 
         const oldScore = previousScores.get(entry.user_id);
         let change = "—";
