@@ -30,3 +30,13 @@ jobs:
       - name: Run leaderboard tests
         run: |
           python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Run JavaScript ranking tests
+        run: |
+          node --test tests/test_ranking.cjs
+
