@@ -1,10 +1,8 @@
-
-name: Leaderboard Tests
-
 on:
   push:
     branches:
-      - feature/live-leaderboard
+      - main
+      - feature/leaderboard-js-tests
   pull_request:
     branches:
       - main
