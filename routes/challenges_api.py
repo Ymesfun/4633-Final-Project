@@ -227,3 +227,140 @@ def list_members(challenge_id):
         if conn:
             conn.close()
 
+
+# ---------------------------------------------------------------------------
+# Public / participant endpoints
+# ---------------------------------------------------------------------------
+
+@challenges_bp.get("")
+def list_challenges():
+    """Optional query params: ?status=active|upcoming|ended  &organizer_id=<id>"""
+    conn = cursor = None
+    try:
+        conn = get_db()
+        cursor = conn.cursor(dictionary=True)
+
+        query = "SELECT * FROM challenges"
+        params = []
+        organizer_id = request.args.get("organizer_id", type=int)
+        if organizer_id:
+            query += " WHERE organizer_id = %s"
+            params.append(organizer_id)
+        query += " ORDER BY start_datetime DESC"
+
+        cursor.execute(query, params)
+        challenges = [serialize(r) for r in cursor.fetchall()]
+
+        status = request.args.get("status")
+        if status in ("active", "upcoming", "ended"):
+            challenges = [c for c in challenges if c["status"] == status]
+
+        return jsonify({"challenges": challenges}), 200
+
+    except mysql.connector.Error:
+        return jsonify({"error": "Database error occurred"}), 500
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
+
+
+@challenges_bp.get("/<int:challenge_id>")
+def get_challenge(challenge_id):
+    conn = cursor = None
+    try:
+        conn = get_db()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("SELECT * FROM challenges WHERE challenge_id = %s", (challenge_id,))
+        row = cursor.fetchone()
+        if not row:
+            return jsonify({"error": "Challenge not found"}), 404
+
+        result = serialize(row)
+        cursor.execute(
+            "SELECT COUNT(*) AS n FROM challenge_members WHERE challenge_id = %s", (challenge_id,)
+        )
+        result["member_count"] = cursor.fetchone()["n"]
+        return jsonify(result), 200
+
+    except mysql.connector.Error:
+        return jsonify({"error": "Database error occurred"}), 500
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
+
+
+@challenges_bp.post("/<int:challenge_id>/join")
+def join_challenge(challenge_id):
+    conn = cursor = None
+    try:
+        conn = get_db()
+        cursor = conn.cursor(dictionary=True)
+
+        user = get_current_user(cursor)
+        if not user:
+            return jsonify({"error": "Authentication required"}), 401
+
+        cursor.execute("SELECT * FROM challenges WHERE challenge_id = %s", (challenge_id,))
+        ch = cursor.fetchone()
+        if not ch:
+            return jsonify({"error": "Challenge not found"}), 404
+        if challenge_status(ch["start_datetime"], ch["end_datetime"]) == "ended":
+            return jsonify({"error": "This challenge has ended"}), 409
+
+        try:
+            # UNIQUE (challenge_id, user_id) makes this safe against double-clicks / simultaneous requests
+            cursor.execute(
+                "INSERT INTO challenge_members (challenge_id, user_id) VALUES (%s, %s)",
+                (challenge_id, user["user_id"]),
+            )
+            conn.commit()
+        except mysql.connector.IntegrityError:
+            conn.rollback()
+            return jsonify({"error": "Already a member of this challenge"}), 409
+
+        return jsonify({"message": "Joined challenge"}), 201
+
+    except mysql.connector.Error:
+        if conn:
+            conn.rollback()
+        return jsonify({"error": "Database error occurred"}), 500
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
+
+
+@challenges_bp.delete("/<int:challenge_id>/leave")
+def leave_challenge(challenge_id):
+    conn = cursor = None
+    try:
+        conn = get_db()
+        cursor = conn.cursor(dictionary=True)
+
+        user = get_current_user(cursor)
+        if not user:
+            return jsonify({"error": "Authentication required"}), 401
+
+        cursor.execute(
+            "DELETE FROM challenge_members WHERE challenge_id = %s AND user_id = %s",
+            (challenge_id, user["user_id"]),
+        )
+        conn.commit()
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Not a member of this challenge"}), 404
+        return jsonify({"message": "Left challenge"}), 200
+
+    except mysql.connector.Error:
+        if conn:
+            conn.rollback()
+        return jsonify({"error": "Database error occurred"}), 500
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
