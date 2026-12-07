@@ -25,9 +25,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run leaderboard tests
+      - name: Run leaderboard Python tests
         run: |
-          python -m unittest discover -s tests -p "test_*.py" -v
+          python -m unittest tests/test_leaderboard.py -v
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
