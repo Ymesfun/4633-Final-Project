@@ -82,3 +82,148 @@ def validate_challenge(data, partial=False):
                 return None, f"{field} must be a number"
 
     return cleaned, None
+
+
+# ---------------------------------------------------------------------------
+# Organizer endpoints
+# ---------------------------------------------------------------------------
+
+@challenges_bp.post("")
+def create_challenge():
+    conn = cursor = None
+    try:
+        conn = get_db()
+        cursor = conn.cursor(dictionary=True)
+
+        user = get_current_user(cursor)
+        if not user:
+            return jsonify({"error": "Authentication required"}), 401
+        if user["role"] != "organizer":
+            return jsonify({"error": "Only organizers can create challenges"}), 403
+
+        data, err = validate_challenge(request.get_json(silent=True) or {})
+        if err:
+            return jsonify({"error": err}), 400
+        if data["end_datetime"] <= data["start_datetime"]:
+            return jsonify({"error": "end_datetime must be after start_datetime"}), 400
+        if data["min_score"] > data["max_score"]:
+            return jsonify({"error": "min_score cannot be greater than max_score"}), 400
+
+        cursor.execute(
+            """INSERT INTO challenges
+               (title, description, organizer_id, start_datetime, end_datetime, min_score, max_score)
+               VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+            (data["title"], data.get("description"), user["user_id"],
+             data["start_datetime"], data["end_datetime"],
+             data["min_score"], data["max_score"]),
+        )
+        conn.commit()
+        return jsonify({"challenge_id": cursor.lastrowid, "message": "Challenge created"}), 201
+
+    except mysql.connector.Error:
+        if conn:
+            conn.rollback()
+        return jsonify({"error": "Database error occurred"}), 500
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
+
+
+@challenges_bp.put("/<int:challenge_id>")
+def update_challenge(challenge_id):
+    conn = cursor = None
+    try:
+        conn = get_db()
+        cursor = conn.cursor(dictionary=True)
+
+        user = get_current_user(cursor)
+        if not user:
+            return jsonify({"error": "Authentication required"}), 401
+
+        cursor.execute("SELECT * FROM challenges WHERE challenge_id = %s", (challenge_id,))
+        existing = cursor.fetchone()
+        if not existing:
+            return jsonify({"error": "Challenge not found"}), 404
+        if existing["organizer_id"] != user["user_id"]:
+            return jsonify({"error": "Only the challenge's organizer can edit it"}), 403
+
+        data, err = validate_challenge(request.get_json(silent=True) or {}, partial=True)
+        if err:
+            return jsonify({"error": err}), 400
+        if not data:
+            return jsonify({"error": "No valid fields supplied"}), 400
+
+        merged = {**existing, **data}
+        if merged["end_datetime"] <= merged["start_datetime"]:
+            return jsonify({"error": "end_datetime must be after start_datetime"}), 400
+        if merged["min_score"] > merged["max_score"]:
+            return jsonify({"error": "min_score cannot be greater than max_score"}), 400
+
+        # Changing the valid score range after scores exist could invalidate them.
+        if "min_score" in data or "max_score" in data:
+            cursor.execute("SELECT COUNT(*) AS n FROM scores WHERE challenge_id = %s", (challenge_id,))
+            if cursor.fetchone()["n"] > 0:
+                return jsonify({"error": "Cannot change score range once scores have been submitted"}), 409
+
+        set_clause = ", ".join(f"{col} = %s" for col in data)
+        cursor.execute(
+            f"UPDATE challenges SET {set_clause} WHERE challenge_id = %s",
+            (*data.values(), challenge_id),
+        )
+        conn.commit()
+        return jsonify({"message": "Challenge updated"}), 200
+
+    except mysql.connector.Error:
+        if conn:
+            conn.rollback()
+        return jsonify({"error": "Database error occurred"}), 500
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
+
+
+@challenges_bp.get("/<int:challenge_id>/members")
+def list_members(challenge_id):
+    conn = cursor = None
+    try:
+        conn = get_db()
+        cursor = conn.cursor(dictionary=True)
+
+        user = get_current_user(cursor)
+        if not user:
+            return jsonify({"error": "Authentication required"}), 401
+
+        cursor.execute("SELECT organizer_id FROM challenges WHERE challenge_id = %s", (challenge_id,))
+        ch = cursor.fetchone()
+        if not ch:
+            return jsonify({"error": "Challenge not found"}), 404
+        if ch["organizer_id"] != user["user_id"]:
+            return jsonify({"error": "Only the challenge's organizer can view members"}), 403
+
+        cursor.execute(
+            """SELECT u.user_id, u.name, u.email, m.joined_at
+               FROM challenge_members m
+               JOIN users u ON m.user_id = u.user_id
+               WHERE m.challenge_id = %s
+               ORDER BY m.joined_at ASC""",
+            (challenge_id,),
+        )
+        members = [
+            {"user_id": r["user_id"], "name": r["name"], "email": r["email"],
+             "joined_at": r["joined_at"].isoformat()}
+            for r in cursor.fetchall()
+        ]
+        return jsonify({"challenge_id": challenge_id, "members": members}), 200
+
+    except mysql.connector.Error:
+        return jsonify({"error": "Database error occurred"}), 500
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
+
