@@ -1,10 +1,8 @@
-
-name: Leaderboard Tests
-
 on:
   push:
     branches:
-      - feature/live-leaderboard
+      - main
+      - feature/leaderboard-js-tests
   pull_request:
     branches:
       - main
@@ -27,6 +25,16 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run leaderboard tests
+      - name: Run leaderboard Python tests
         run: |
-          python -m unittest discover -s tests -p "test_*.py" -v
+          python -m unittest tests/test_leaderboard.py -v
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Run JavaScript ranking tests
+        run: |
+          node --test tests/test_ranking.cjs
+
