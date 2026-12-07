@@ -1,0 +1,52 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Campus Challenge Leaderboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/leaderboard.css') }}">
+    <script src="{{ url_for('static', filename='js/ranking.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/leaderboard.js') }}" defer></script>
+</head>
+<body>
+    <main class="container">
+        <header>
+            <h1>Campus Challenge Leaderboard</h1>
+            <p>Track rankings and scores as they update.</p>
+        </header>
+
+        <section class="leaderboard" aria-labelledby="leaderboard-title">
+            <div class="toolbar">
+                <h2 id="leaderboard-title">Current Rankings</h2>
+
+                <div class="controls">
+                    <label for="challenge-id">Challenge ID</label>
+                    <input id="challenge-id" type="number" min="1" value="1">
+                    <button id="load-button" type="button">Load</button>
+                </div>
+            </div>
+
+            <p id="status" role="status" aria-live="polite">
+                Loading leaderboard...
+            </p>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">Rank</th>
+                            <th scope="col">Participant</th>
+                            <th scope="col">Score</th>
+                            <th scope="col">Updated</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-body"></tbody>
+                </table>
+            </div>
+
+            <p class="refresh-note">Rankings refresh automatically.</p>
+        </section>
+    </main>
+</body>
+</html>
