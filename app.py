@@ -22,12 +22,11 @@ def create_app():
     @app.get("/leaderboard")
     def leaderboard_page():
         return render_template("leaderboard.html")
-
+    @app.get("/")
+    def index_page():
+        return render_template("index.html")
     return app
 
-@app.get("/")
-def index_page():
-    return render_template("index.html")
 
 if __name__ == "__main__":
     app = create_app()
