@@ -46,7 +46,7 @@ CREATE TABLE scores (
     updated_at DATETIME(3) NULL ON UPDATE CURRENT_TIMESTAMP(3),
     FOREIGN KEY (challenge_id) REFERENCES challenges(challenge_id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
-    INDEX idx_leaderboard (challenge_id, score_value DESC, submitted_at ASC)
+    INDEX idx_leaderboard (challenge_id, score_value DESC, submitted_at ASC),
     UNIQUE KEY unique_user_score (challenge_id, user_id)   
 );
 
