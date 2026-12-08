@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Campus Challenge Hub</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/leaderboard.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-inner">
+            <a href="/" class="nav-brand">Campus Challenge</a>
+            <div class="nav-links">
+                <a href="/" class="active">Home</a>
+                <a href="/leaderboard">Leaderboard</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container card-stack">
+        <header>
+            <h1>Campus Challenge Hub</h1>
+            <p>Register, join active challenges, submit scores, and view live standings.</p>
+        </header>
+
+        <!-- 1. Sign In / Register -->
+        <section class="leaderboard">
+            <div class="toolbar">
+                <h2>Account</h2>
+                <span id="auth-status" class="refresh-note">Checking session...</span>
+            </div>
+
+            <form id="login-form" class="form-grid">
+                <input id="login-email" type="email" placeholder="Email" required>
+                <input id="login-password" type="password" placeholder="Password" required>
+                <button type="submit">Log In</button>
+                <button type="button" id="logout-btn" style="background:#475569; display:none;">Log Out</button>
+            </form>
+
+            <details style="margin-top: 14px;">
+                <summary style="cursor:pointer; color:#1d4ed8; font-size:14px;">Create a new account</summary>
+                <form id="register-form" class="form-grid" style="margin-top: 10px;">
+                    <input id="reg-name" type="text" placeholder="Full Name" required>
+                    <input id="reg-email" type="email" placeholder="Email" required>
+                    <input id="reg-password" type="password" placeholder="Password (min 6 chars)" required>
+                    <select id="reg-role">
+                        <option value="participant">Participant</option>
+                        <option value="organizer">Organizer</option>
+                    </select>
+                    <button type="submit">Register</button>
+                </form>
+            </details>
+            <p id="auth-msg" style="margin-top: 10px; font-size: 14px;"></p>
+        </section>
+
+        <!-- 2. Challenges & Score Submission -->
+        <section class="leaderboard">
+            <div class="toolbar">
+                <h2>Challenges & Score Submission</h2>
+                <a href="/leaderboard"><button type="button">Open Live Leaderboard →</button></a>
+            </div>
+
+            <div class="table-wrapper" style="margin-bottom: 20px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Title</th>
+                            <th>Status</th>
+                            <th>Score Range</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="challenges-body"></tbody>
+                </table>
+            </div>
+
+            <form id="score-form" class="form-grid">
+                <input id="score-challenge-id" type="number" min="1" placeholder="Challenge ID" required>
+                <input id="score-value" type="number" step="0.01" placeholder="Your Score" required>
+                <button type="submit">Submit Score</button>
+            </form>
+            <p id="action-msg" style="margin-top: 10px; font-size: 14px;"></p>
+        </section>
+
+        <!-- 3. Organizer Panel (Hidden unless role === 'organizer') -->
+        <section id="organizer-panel" class="leaderboard" style="display: none;">
+            <div class="toolbar">
+                <h2>Organizer: Create Challenge</h2>
+            </div>
+            <form id="create-challenge-form" class="form-grid">
+                <input id="ch-title" type="text" placeholder="Challenge Title" required>
+                <input id="ch-desc" type="text" placeholder="Description">
+                <input id="ch-start" type="datetime-local" required>
+                <input id="ch-end" type="datetime-local" required>
+                <input id="ch-min" type="number" value="0" placeholder="Min Score">
+                <input id="ch-max" type="number" value="1000" placeholder="Max Score">
+                <button type="submit">Create</button>
+            </form>
+            <p id="org-msg" style="margin-top: 10px; font-size: 14px;"></p>
+        </section>
+    </main>
+
+    <script> //inline js - not the best option but it's fast
+        async function refreshAuth() {
+            const res = await fetch("/api/v1/auth/me");
+            const data = await res.json();
+            const status = document.getElementById("auth-status");
+            const logoutBtn = document.getElementById("logout-btn");
+            const orgPanel = document.getElementById("organizer-panel");
+
+            if (data.authenticated) {
+                status.textContent = `Signed in as ${data.user.name} (${data.user.role})`;
+                logoutBtn.style.display = "inline-block";
+                orgPanel.style.display = data.user.role === "organizer" ? "block" : "none";
+            } else {
+                status.textContent = "Not signed in";
+                logoutBtn.style.display = "none";
+                orgPanel.style.display = "none";
+            }
+        }
+
+        async function loadChallenges() {
+            const res = await fetch("/api/v1/challenges");
+            const data = await res.json();
+            const tbody = document.getElementById("challenges-body");
+            tbody.replaceChildren();
+
+            (data.challenges || []).forEach((ch) => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>${ch.challenge_id}</td>
+                    <td>${ch.title}</td>
+                    <td>${ch.status}</td>
+                    <td>${ch.min_score} – ${ch.max_score}</td>
+                    <td><button type="button" onclick="joinChallenge(${ch.challenge_id})">Join</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function joinChallenge(id) {
+            const res = await fetch(`/api/v1/challenges/${id}/join`, { method: "POST" });
+            const data = await res.json();
+            document.getElementById("action-msg").textContent = data.message || data.error;
+        }
+
+        document.getElementById("login-form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const res = await fetch("/api/v1/auth/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: document.getElementById("login-email").value,
+                    password: document.getElementById("login-password").value
+                })
+            });
+            const data = await res.json();
+            document.getElementById("auth-msg").textContent = data.message || data.error;
+            refreshAuth();
+        });
+
+        document.getElementById("register-form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const res = await fetch("/api/v1/auth/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: document.getElementById("reg-name").value,
+                    email: document.getElementById("reg-email").value,
+                    password: document.getElementById("reg-password").value,
+                    role: document.getElementById("reg-role").value
+                })
+            });
+            const data = await res.json();
+            document.getElementById("auth-msg").textContent = data.message || data.error;
+            refreshAuth();
+        });
+
+        document.getElementById("logout-btn").addEventListener("click", async () => {
+            await fetch("/api/v1/auth/logout", { method: "POST" });
+            document.getElementById("auth-msg").textContent = "Logged out.";
+            refreshAuth();
+        });
+
+        document.getElementById("score-form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const id = document.getElementById("score-challenge-id").value;
+            const res = await fetch(`/api/v1/scores/${id}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ score: document.getElementById("score-value").value })
+            });
+            const data = await res.json();
+            document.getElementById("action-msg").textContent = data.message || data.error;
+        });
+
+        document.getElementById("create-challenge-form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const res = await fetch("/api/v1/challenges", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    title: document.getElementById("ch-title").value,
+                    description: document.getElementById("ch-desc").value,
+                    start_datetime: document.getElementById("ch-start").value,
+                    end_datetime: document.getElementById("ch-end").value,
+                    min_score: document.getElementById("ch-min").value,
+                    max_score: document.getElementById("ch-max").value
+                })
+            });
+            const data = await res.json();
+            document.getElementById("org-msg").textContent = data.message || data.error;
+            loadChallenges();
+        });
+
+        refreshAuth();
+        loadChallenges();
+    </script>
+</body>
+</html>

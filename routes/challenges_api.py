@@ -2,25 +2,13 @@ from datetime import datetime
 from flask import Blueprint, request, jsonify
 import mysql.connector
 from db import get_db
-
+from routes.auth_api import get_current_user
 challenges_bp = Blueprint('challenges', __name__, url_prefix='/api/v1/challenges')
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
-def get_current_user(cursor):
-    """
-    TEMPORARY auth stub: reads the user id from an 'X-User-Id' header.
-    Swap this body for whatever auth_api.py ends up exposing (JWT/session).
-    Returns the user row (user_id, role) or None.
-    """
-    user_id = request.headers.get("X-User-Id")
-    if not user_id or not user_id.isdigit():
-        return None
-    cursor.execute("SELECT user_id, role FROM users WHERE user_id = %s", (int(user_id),))
-    return cursor.fetchone()
 
 
 def parse_dt(value):
@@ -354,6 +342,38 @@ def leave_challenge(challenge_id):
         if cursor.rowcount == 0:
             return jsonify({"error": "Not a member of this challenge"}), 404
         return jsonify({"message": "Left challenge"}), 200
+
+    except mysql.connector.Error:
+        if conn:
+            conn.rollback()
+        return jsonify({"error": "Database error occurred"}), 500
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
+
+@challenges_bp.delete("/<int:challenge_id>")
+def delete_challenge(challenge_id):
+    conn = cursor = None
+    try:
+        conn = get_db()
+        cursor = conn.cursor(dictionary=True)
+
+        user = get_current_user(cursor)
+        if not user:
+            return jsonify({"error": "Authentication required"}), 401
+
+        cursor.execute("SELECT organizer_id FROM challenges WHERE challenge_id = %s", (challenge_id,))
+        existing = cursor.fetchone()
+        if not existing:
+            return jsonify({"error": "Challenge not found"}), 404
+        if existing["organizer_id"] != user["user_id"]:
+            return jsonify({"error": "Only the challenge's organizer can delete it"}), 403
+
+        cursor.execute("DELETE FROM challenges WHERE challenge_id = %s", (challenge_id,))
+        conn.commit()
+        return jsonify({"message": "Challenge deleted"}), 200
 
     except mysql.connector.Error:
         if conn:
