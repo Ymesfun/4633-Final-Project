@@ -92,12 +92,7 @@ async function loadLeaderboard() {
 
         if (challengeId !== currentChallenge) return;
 
-        const entries = [...data.leaderboard].sort(
-            (a, b) => Number(b.score) - Number(a.score) ||
-                String(a.name).localeCompare(String(b.name))
-        );
-
-        renderLeaderboard(entries);
+        renderLeaderboard(data.leaderboard);
 
     } catch (error) {
         if (challengeId === currentChallenge) {
