@@ -232,3 +232,42 @@ def score_history(score_id):
             cursor.close()
         if conn:
             conn.close()
+
+
+# testing
+@scores_bp.get("/leaderboard/<int:challenge_id>")
+def get_leaderboard(challenge_id):
+    conn = cursor = None
+    try:
+        conn = get_db()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(
+            """
+            SELECT s.score_id, s.user_id, u.name, s.score_value, s.submitted_at, s.updated_at
+            FROM scores s
+            JOIN users u ON s.user_id = u.user_id
+            WHERE s.challenge_id = %s
+            ORDER BY s.score_value DESC, s.submitted_at ASC, u.name ASC
+            """,
+            (challenge_id,),
+        )
+        leaderboard = [
+            {
+                "rank": idx,
+                "score_id": r["score_id"],
+                "user_id": r["user_id"],
+                "name": r["name"],
+                "score": float(r["score_value"]),
+                "submitted_at": r["submitted_at"].isoformat(),
+                "was_corrected": r["updated_at"] is not None,
+            }
+            for idx, r in enumerate(cursor.fetchall(), start=1)
+        ]
+        return jsonify({"challenge_id": challenge_id, "leaderboard": leaderboard}), 200
+    except mysql.connector.Error:
+        return jsonify({"error": "Database error occurred"}), 500
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
