@@ -26,6 +26,7 @@ function renderLeaderboard(entries) {
     tableBody.replaceChildren();
 
     if (entries.length === 0) {
+        previousScores.clear();
         setStatus("No scores have been submitted for this challenge.");
         return;
     }
@@ -35,10 +36,10 @@ function renderLeaderboard(entries) {
 
     const rankedEntries = calculateRankings(entries);
 
-rankedEntries.forEach((entry) => {
-    const row = document.createElement("tr");
-    const score = Number(entry.score);
-    const rank = entry.rank;
+    rankedEntries.forEach((entry) => {
+        const row = document.createElement("tr");
+        const score = Number(entry.score);
+        const rank = entry.rank;
 
         const oldScore = previousScores.get(entry.user_id);
         let change = "—";
