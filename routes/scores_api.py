@@ -2,11 +2,9 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import mysql.connector
 from flask import Blueprint, request, jsonify
 from db import get_db
-from routes.challenges_api import get_current_user, challenge_status
+from routes.challenges_api import challenge_status
 scores_bp = Blueprint("scores", __name__, url_prefix="/api/v1/scores")
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from routes.challenges_api import get_current_user, challenge_status
-
+from routes.auth_api import get_current_user
 # ---------------------------------------------------------------------------
 # Submit a score
 # ---------------------------------------------------------------------------
