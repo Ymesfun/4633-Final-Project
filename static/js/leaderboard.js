@@ -10,6 +10,7 @@ const statusMessage = document.getElementById("status");
 let currentChallenge = null;
 let previousScores = new Map();
 let loading = false;
+let requestVersion = 0;
 
 function setStatus(message) {
     statusMessage.textContent = message;
@@ -25,6 +26,7 @@ function renderLeaderboard(entries) {
     tableBody.replaceChildren();
 
     if (entries.length === 0) {
+        previousScores.clear();
         setStatus("No scores have been submitted for this challenge.");
         return;
     }
@@ -34,10 +36,10 @@ function renderLeaderboard(entries) {
 
     const rankedEntries = calculateRankings(entries);
 
-rankedEntries.forEach((entry) => {
-    const row = document.createElement("tr");
-    const score = Number(entry.score);
-    const rank = entry.rank;
+    rankedEntries.forEach((entry) => {
+        const row = document.createElement("tr");
+        const score = Number(entry.score);
+        const rank = entry.rank;
 
         const oldScore = previousScores.get(entry.user_id);
         let change = "—";
@@ -73,6 +75,7 @@ async function loadLeaderboard() {
 
     loading = true;
     const challengeId = currentChallenge;
+    const version = requestVersion;
 
     try {
         const response = await fetch(
@@ -86,28 +89,26 @@ async function loadLeaderboard() {
 
         const data = await response.json();
 
+        // Ignore responses from an older challenge.
+        if (version !== requestVersion) return;
+
         if (!Array.isArray(data.leaderboard)) {
             throw new Error("Unexpected leaderboard response");
         }
 
-        if (challengeId !== currentChallenge) return;
-
-        const entries = [...data.leaderboard].sort(
-            (a, b) => Number(b.score) - Number(a.score) ||
-                String(a.name).localeCompare(String(b.name))
-        );
-
-        renderLeaderboard(entries);
+        renderLeaderboard(data.leaderboard);
 
     } catch (error) {
-        if (challengeId === currentChallenge) {
+        if (version === requestVersion) {
             setStatus(
                 "Unable to update leaderboard. Retrying automatically."
             );
             console.error("Leaderboard error:", error);
         }
     } finally {
-        loading = false;
+        if (version === requestVersion) {
+            loading = false;
+        }
     }
 }
 
@@ -119,11 +120,13 @@ function selectChallenge() {
         return;
     }
 
+    requestVersion++;
+    loading = false;
     currentChallenge = id;
     previousScores.clear();
     tableBody.replaceChildren();
-    setStatus("Loading leaderboard...");
 
+    setStatus("Loading leaderboard...");
     loadLeaderboard();
 }
 

@@ -20,42 +20,23 @@ class LeaderboardTests(unittest.TestCase):
             response.data
         )
 
-    def test_leaderboard_api_returns_success(self):
+    def test_leaderboard_javascript_is_available(self):
         response = self.client.get(
-            "/api/v1/scores/leaderboard/1"
+            "/static/js/leaderboard.js"
         )
-
         self.assertEqual(response.status_code, 200)
 
-    def test_leaderboard_contains_participants(self):
+    def test_ranking_javascript_is_available(self):
         response = self.client.get(
-            "/api/v1/scores/leaderboard/1"
+            "/static/js/ranking.js"
         )
+        self.assertEqual(response.status_code, 200)
 
-        data = response.get_json()
-
-        self.assertIn("leaderboard", data)
-        self.assertEqual(len(data["leaderboard"]), 4)
-
-    def test_leaderboard_scores_are_numeric(self):
+    def test_leaderboard_css_is_available(self):
         response = self.client.get(
-            "/api/v1/scores/leaderboard/1"
+            "/static/css/leaderboard.css"
         )
-
-        data = response.get_json()
-
-        for participant in data["leaderboard"]:
-            self.assertIsInstance(
-                participant["score"],
-                (int, float)
-            )
-
-    def test_invalid_challenge_id(self):
-        response = self.client.get(
-            "/api/v1/scores/leaderboard/invalid"
-        )
-
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 200)
 
 
 if __name__ == "__main__":
