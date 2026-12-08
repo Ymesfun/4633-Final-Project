@@ -47,6 +47,7 @@ CREATE TABLE scores (
     FOREIGN KEY (challenge_id) REFERENCES challenges(challenge_id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
     INDEX idx_leaderboard (challenge_id, score_value DESC, submitted_at ASC)
+    UNIQUE KEY unique_user_score (challenge_id, user_id)   
 );
 
 -- Auditable Score History (The table that logs every submission and correction)
